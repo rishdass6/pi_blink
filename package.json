@@ -1,0 +1,42 @@
+{
+  "name": "pi_blink",
+  "version": "0.1.8",
+  "description": "Visible Chromium automation, targeted extraction and bounded batches for Pi.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rishdass6/pi_blink.git"
+  },
+  "homepage": "https://github.com/rishdass6/pi_blink#readme",
+  "bugs": { "url": "https://github.com/rishdass6/pi_blink/issues" },
+  "keywords": ["pi-package", "playwright"],
+  "private": true,
+  "files": ["src", "skills", "benchmarks", "tests", "tsconfig.json", "docs", "CHANGELOG.md", "CONTRIBUTING.md"],
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc",
+    "test": "npm run typecheck && node --test tests/regression.mjs",
+    "benchmark": "npm run typecheck && node benchmarks/run.mjs",
+    "postinstall": "npm run browser:install",
+    "browser:install": "playwright install chromium --no-shell --no-remove"
+  },
+  "pi": {
+    "skills": ["./skills/pi-blink"],
+    "extensions": [
+      "./src/index.ts"
+    ]
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "typebox": "*"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "1.10.0",
+    "@types/node": "26.6.12",
+    "typebox": "1.3.27",
+    "typescript": "5.9.3"
+  },
+  "dependencies": {
+    "playwright": "1.66.0"
+  }
+}

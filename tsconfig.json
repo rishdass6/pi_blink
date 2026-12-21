@@ -1,0 +1,13 @@
+{
+	// TypeScript checks the code in src and emits nothing because Pi loads the TypeScript directly.
+	"include": ["src"],
+	"compilerOptions": {
+		"target": "ES2022",
+		"module": "ESNext",
+		"moduleResolution": "bundler",
+		"lib": ["ES2022", "DOM"],
+		"strict": true,
+		"noEmit": true,
+		"skipLibCheck": true
+	}
+}
