@@ -1,7 +1,7 @@
 {
   "name": "pi_blink",
   "version": "0.1.8",
-  "description": "Visible Chromium automation, targeted extraction and bounded batches for Pi.",
+  "description": "Headless or visible Chromium automation, targeted extraction and bounded batches for Pi.",
   "license": "MIT",
   "repository": {
     "type": "git",

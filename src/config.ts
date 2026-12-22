@@ -1,8 +1,8 @@
 /**
  * Purpose: Hold pi_blink's bounded, non-secret preferences in ~/.pi/blink/config.json.
  * Role: /blink config updates limits shared by the batch scheduler, snapshots and extractions,
- * the explicit browser choice (bundled Chromium by default, or installed Google Chrome), the
- * permission and interaction modes (strict, balanced or full), read-result redaction
+ * the explicit browser choice (bundled Chromium by default, or installed Google Chrome),
+ * headless mode, the permission and interaction modes (strict, balanced or full), read-result redaction
  * (none, balanced or strict), and the end-of-task tab cleanup policy (dashboard, close or keep —
  * guidance for the model only; nothing here closes tabs automatically).
  * Flow: Load the file lazily, exactly once, on first use. A missing file means defaults and
@@ -21,7 +21,8 @@ import { join } from "node:path";
 // The non-numeric settings are validated the same strict way and never inferred: the
 // browser choice (bundled Chromium unless the user explicitly saved "chrome"), the
 // permission and interaction modes (balanced unless explicitly saved; a malformed file
-// fails both to strict), read-result redaction (balanced unless explicitly saved), and the cleanup policy
+// fails both to strict), read-result redaction (balanced unless explicitly saved), headless mode
+// (true unless explicitly saved), and the cleanup policy
 // (dashboard unless explicitly saved; legacy files with no cleanup key also mean dashboard).
 export type BlinkConfigKey = "concurrency" | "batchTimeoutMs" | "outputLimit";
 export type BrowserMode = "chromium" | "chrome";
@@ -31,6 +32,7 @@ export type RedactionMode = "none" | "balanced" | "strict";
 export type CleanupMode = "dashboard" | "close" | "keep";
 export type BlinkConfig = Record<BlinkConfigKey, number> & {
 	browser: BrowserMode;
+	headless: boolean;
 	permissions: PermissionMode;
 	interact: InteractMode;
 	redaction: RedactionMode;
@@ -66,6 +68,7 @@ function defaultsOf(): BlinkConfig {
 		batchTimeoutMs: BLINK_CONFIG_SPECS.batchTimeoutMs.defaultValue,
 		outputLimit: BLINK_CONFIG_SPECS.outputLimit.defaultValue,
 		browser: "chromium",
+		headless: true,
 		permissions: "balanced",
 		interact: "balanced",
 		redaction: "balanced",
@@ -102,6 +105,10 @@ function validValue(key: BlinkConfigKey, value: unknown): number | undefined {
 
 function validBrowser(value: unknown): BrowserMode | undefined {
 	return value === "chromium" || value === "chrome" ? value : undefined;
+}
+
+function validHeadless(value: unknown): boolean | undefined {
+	return typeof value === "boolean" ? value : undefined;
 }
 
 function validPermissions(value: unknown): PermissionMode | undefined {
@@ -160,6 +167,10 @@ function loadOnce(): void {
 				const checked = validBrowser(value);
 				if (checked === undefined) throw new Error("malformed");
 				next.browser = checked;
+			} else if (key === "headless") {
+				const checked = validHeadless(value);
+				if (checked === undefined) throw new Error("malformed");
+				next.headless = checked;
 			} else if (key === "permissions") {
 				const checked = validPermissions(value);
 				if (checked === undefined) throw new Error("malformed");
@@ -282,6 +293,7 @@ function save(next: BlinkConfig): string | undefined {
 	for (const [key, value] of Object.entries(extras)) out[key] = value;
 	for (const key of BLINK_CONFIG_KEYS) out[key] = next[key];
 	out.browser = next.browser;
+	out.headless = next.headless;
 	out.permissions = next.permissions;
 	out.interact = next.interact;
 	out.redaction = next.redaction;
@@ -315,6 +327,12 @@ export function setBlinkConfigValue(key: string, value: unknown): { config: Blin
 		const browserError = save({ ...current, browser: checkedBrowser });
 		return browserError ? { error: browserError } : { config: { ...current } };
 	}
+	if (key === "headless") {
+		const checkedHeadless = validHeadless(value);
+		if (checkedHeadless === undefined) return { error: "headless must be true or false." };
+		const headlessError = save({ ...current, headless: checkedHeadless });
+		return headlessError ? { error: headlessError } : { config: { ...current } };
+	}
 	if (key === "permissions") {
 		const checkedPermissions = validPermissions(value);
 		if (checkedPermissions === undefined) return { error: "permissions must be strict, balanced or full." };
@@ -340,7 +358,7 @@ export function setBlinkConfigValue(key: string, value: unknown): { config: Blin
 		return cleanupError ? { error: cleanupError } : { config: { ...current } };
 	}
 	if (!(BLINK_CONFIG_KEYS as readonly string[]).includes(key)) {
-		return { error: `Unknown setting. Use one of: ${[...BLINK_CONFIG_KEYS, "browser", "permissions", "interact", "redaction", "cleanup"].join(", ")}.` };
+		return { error: `Unknown setting. Use one of: ${[...BLINK_CONFIG_KEYS, "browser", "headless", "permissions", "interact", "redaction", "cleanup"].join(", ")}.` };
 	}
 	const typedKey = key as BlinkConfigKey;
 	const checked = validValue(typedKey, value);

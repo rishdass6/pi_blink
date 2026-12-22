@@ -44,7 +44,7 @@ import { buildFetchResult, fetchAccept, fetchBrowserContextSameOrigin, fetchSame
 import { observePage, observePageDetailed } from "../observation/observe.js";
 import { sanitizeUrl } from "../observation/urls.js";
 import type { ObserveView } from "../observation/observe.js";
-import { isPlainRecord, resolveBrowserMode, resolveCleanupMode, resolvePermissionMode } from "../config.js";
+import { getBlinkConfig, isPlainRecord, resolveBrowserMode, resolveCleanupMode, resolvePermissionMode } from "../config.js";
 import type { BrowserMode } from "../config.js";
 import { prepareProfile } from "./profile.js";
 import { discardExport, loadSites, makeSite, parseBookmark, parseSiteUrl, parseSitesRequest, reserveExport, saveSites } from "./sites.js";
@@ -269,6 +269,7 @@ export function createBrowser(onConnectionChange?: (connected: boolean) => void)
 		return join(homedir(), ".pi", "blink", "profiles", mode === "chrome" ? "chrome" : "default");
 	}
 	let launchedMode: BrowserMode | undefined;
+	let launchedHeadless = false;
 	let manualChromePending = false;
 	let context: BrowserContext | undefined;
 	let managed = new Map<string, ManagedTab>();
@@ -413,6 +414,7 @@ export function createBrowser(onConnectionChange?: (connected: boolean) => void)
 		activeTabId = undefined;
 		context = undefined;
 		launchedMode = undefined;
+		launchedHeadless = false;
 		if (wasConnected) notifyConnection(false);
 	}
 
@@ -439,7 +441,7 @@ export function createBrowser(onConnectionChange?: (connected: boolean) => void)
 	// Reuse a live context, recover from disconnect, or launch the configured browser lazily.
 	// Bundled Chromium stays the default launch; Chrome mode adds only channel "chrome"
 	// on its own dedicated profile. A mode change never switches a running browser.
-	async function ensureContext(signal: AbortSignal): Promise<{ reused: boolean } | { error: string }> {
+	async function ensureContext(signal: AbortSignal, headless = getBlinkConfig().headless): Promise<{ reused: boolean } | { error: string }> {
 		if (context && !context.isClosed()) {
 			pruneClosed();
 			if (launchedMode && launchedMode !== resolveBrowserMode()) return { error: BROWSER_SWITCH };
@@ -465,14 +467,17 @@ export function createBrowser(onConnectionChange?: (connected: boolean) => void)
 			}
 			if (mode === "chrome") ensureChromeDirs();
 			launched = await chromium.launchPersistentContext(profileDirectory, {
-				headless: false,
+				headless,
+				// Use full Chromium in both modes; our installer omits the separate headless shell.
+				channel: mode,
 				chromiumSandbox: true,
 				acceptDownloads: false,
-				...(mode === "chrome" ? { channel: "chrome", timeout: 30_000 } : {}),
+				...(mode === "chrome" ? { timeout: 30_000 } : {}),
 				args: ["--enable-automation"],
 			});
 			context = launched;
 			launchedMode = mode;
+			launchedHeadless = headless;
 			launched.on("close", () => {
 				if (context === launched) forgetBrowser();
 			});
@@ -1818,6 +1823,7 @@ export function createBrowser(onConnectionChange?: (connected: boolean) => void)
 		const result: BrowserStatus = {
 			state: running ? "running" : "stopped",
 			browser: launchedMode ?? resolveBrowserMode(),
+			headless: running ? launchedHeadless : getBlinkConfig().headless,
 			busy: !!active,
 			authPending: authActive,
 			...(manualChromePending ? { manualChrome: true } : {}),
@@ -1993,7 +1999,7 @@ export function createBrowser(onConnectionChange?: (connected: boolean) => void)
 		) {
 			return { error: "Use /blink auth with an optional full HTTP(S) URL without embedded credentials." };
 		}
-		const url = request.url === undefined ? undefined : webAddress(request.url);
+		let url = request.url === undefined ? undefined : webAddress(request.url);
 		if (request.url !== undefined && !url) {
 			return { error: "Use a full HTTP(S) URL without embedded credentials." };
 		}
@@ -2013,7 +2019,15 @@ export function createBrowser(onConnectionChange?: (connected: boolean) => void)
 					if (!url) return { error: "Google Chrome sign-in needs a URL so Blink can verify the same site afterwards. Run /blink auth <url> with a full HTTP(S) URL." };
 					return await manualChromeAuth(url, handback, stop);
 				}
-				const ensured = await ensureContext(stop);
+				// A live headless context cannot be made visible without closing its tabs.
+				if (launchedHeadless && context && !context.isClosed()) {
+					url ??= webAddress(activeTab()?.page.url() ?? "");
+					if (!url) return { error: "No web page is open for sign-in. Run /blink auth <url>." };
+					const message = `Restart Chromium in a visible window for sign-in at ${safeOrigin(url)}? This closes all Blink tabs and may discard unsaved edits. The window stays visible until /blink stop.`;
+					if (!await confirm?.(message, stop) || stop.aborted) return { error: "Sign-in cancelled. No tabs were closed." };
+					if (!await closeContext()) return { error: "Could not restart Chromium. Run /blink stop before signing in." };
+				}
+				const ensured = await ensureContext(stop, false);
 				if ("error" in ensured) return ensured;
 				// No pre-sign-in refs may survive handing the browser to the user.
 				for (const tab of managed.values()) tab.targets.clear();

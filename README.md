@@ -1,10 +1,10 @@
 # pi_blink
 
-Give [Pi](https://pi.dev/) a visible browser for everyday tasks. Ask it to check course deadlines, compare prices, or fill out a form for you to review. Blink uses a separate browser profile, so it won’t take over your personal tabs or inherit your sign-ins.
+Give [Pi](https://pi.dev/) a dedicated browser for everyday tasks. Ask it to check course deadlines, compare prices, or fill out a form for you to review. Blink uses a separate browser profile, so it won’t take over your personal tabs or inherit your sign-ins.
 
 ## Get started
 
-You’ll need the Pi CLI, Node.js 22.19 or newer, npm and a graphical desktop. Installation downloads Playwright’s Chromium. Linux also needs [Chromium’s system libraries](https://playwright.dev/docs/browsers#install-system-dependencies).
+You’ll need the Pi CLI, Node.js 22.19 or newer, npm and, for manual sign-in or a visible browser, a graphical desktop. Installation downloads Playwright’s Chromium. Linux also needs [Chromium’s system libraries](https://playwright.dev/docs/browsers#install-system-dependencies).
 
 **Install from [GitHub](https://github.com/rishdass6/pi_blink):** With Git installed, run:
 
@@ -25,6 +25,10 @@ Start Pi or run `/reload`, then check `pi list` in your terminal to confirm regi
 
 Type **`/blink`** to open the menu. On first use, choose bundled Chromium or installed Google Chrome and review the defaults. You can skip setup. The browser opens when needed; the footer shows whether it’s connected, not whether you’re signed in.
 
+### Show or hide the browser
+
+Blink starts **headless** (no window) by default. To see it work, run `/blink stop` if it’s running, then choose **Settings → Browser window → Headed (visible)**. You can also use `/blink config headless false` for a window or `/blink config headless true` for background operation. The selection persists across sessions.
+
 ## Try it
 
 Paste one of these requests into Pi. For private sites, sign in first.
@@ -37,7 +41,7 @@ Paste one of these requests into Pi. For private sites, sign in first.
 
 Run `/blink auth` for the current page or `/blink auth https://example.com` with your site’s address. Enter passwords and verification codes **in the dedicated browser, never in chat**.
 
-- **Chromium:** Leave the window open and confirm in Pi after signing in.
+- **Chromium:** Sign-in needs a visible window. If Chromium is running headless, Blink asks before closing all its tabs and reopening the sign-in page. Save work first. Leave the window open and confirm in Pi after signing in. It stays visible until `/blink stop`; the next launch uses your saved setting.
 - **Google Chrome:** Fully quit the dedicated Blink Chrome window before confirming in Pi. Blink reopens the profile to check access.
 
 Use `/blink sites` to revisit saved sites. If you switch browsers, you’ll need to sign in separately.

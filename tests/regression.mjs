@@ -14,9 +14,9 @@ import { inflateSync } from "node:zlib";
 const home = await mkdtemp(join(tmpdir(), "blink-check-"));
 process.env.HOME = process.env.USERPROFILE = home;
 assert.equal(homedir(), home);
-// Seed a legacy saved config with no cleanup key (every other value at its default,
-// so behavior is unchanged) before the extension's first config load: the cleanup
-// policy must default to dashboard for this file without rewriting it until a save.
+// Seed a legacy saved config with no headless or cleanup key (every present value at
+// its default) before the extension's first config load: both settings must use their
+// defaults without rewriting this file until a save.
 await mkdir(join(home, ".pi", "blink"), { recursive: true });
 await writeFile(join(home, ".pi", "blink", "config.json"),
 	`${JSON.stringify({ concurrency: 3, batchTimeoutMs: 30000, outputLimit: 8000, browser: "chromium", permissions: "balanced" }, null, 2)}\n`);
@@ -193,6 +193,12 @@ test("bounded settings apply to local extraction, preserve refs and reject inval
 	// Legacy default: the seeded config has no cleanup key, yet config/status display
 	// and both list results already report dashboard, and reading does not rewrite it.
 	assert.equal("cleanup" in JSON.parse(await readFile(file, "utf8")), false, "seeded legacy config has no cleanup key");
+	assert.equal("headless" in JSON.parse(await readFile(file, "utf8")), false, "seeded legacy config has no headless key");
+	assert.match(await command("config"), /headless: true/);
+	const legacyConfig = await readFile(file, "utf8");
+	assert.match(await command("config", "headless yes"), /Usage:/);
+	assert.equal(await readFile(file, "utf8"), legacyConfig, "invalid headless setting leaves the legacy file unchanged");
+	assert.match(await command("config"), /headless: true/);
 	assert.match(await command("config"), /cleanup: dashboard/);
 	assert.match(await command("status"), /Cleanup: dashboard/);
 	assert.equal((await call("blink_tabs", { action: "list" })).cleanup, "dashboard");
@@ -239,6 +245,10 @@ test("bounded settings apply to local extraction, preserve refs and reject inval
 	server = createServer((req, res) => {
 		hits++;
 		res.setHeader("Content-Type", "text/html");
+		if (req.url === "/launch-mode") {
+			res.end(`<main id="launchMode">pending</main><script>document.getElementById("launchMode").textContent = navigator.userAgent.includes("HeadlessChrome") ? "HEADLESS_LAUNCH" : "HEADED_LAUNCH";</script>`);
+			return;
+		}
 		if (req.url === "/interaction") {
 			res.end(`<iframe srcdoc='<div contenteditable="true" role="textbox" aria-label="Document content"></div>'></iframe>
 				<input aria-label="Passcode"><button aria-label="Save&#8203;draft">Save</button>`);
@@ -1634,6 +1644,7 @@ test("bounded settings apply to local extraction, preserve refs and reject inval
 	const dash15 = `${url}dash15`;
 	const declined15 = await commandUi("auth", entry15, message => !message.includes("Dashboard:"));
 	assert.equal(declined15.messages.length, 2, declined15.text);
+	assert.match(await command("status"), /Headless: false .*visible for sign-in/);
 	assert.ok(!(await call("blink_sites", { action: "list" })).sites.some(site => site.url === dash15));
 	const approved15 = await commandUi("auth", entry15, () => true);
 	assert.match(approved15.text, /Saved site/);
@@ -1666,11 +1677,29 @@ test("bounded settings apply to local extraction, preserve refs and reject inval
 	// only the current mode's profile. Manual sign-in itself is verified separately with
 	// a disposable profile; here the no-URL manual path must launch nothing at all.
 	assert.match(await command("status"), /Browser mode: chromium/);
+	assert.match(await command("status"), /Headless: true/);
 	assert.match(await command("status"), /dedicated pi_blink default profile/);
+	assert.equal((await call("blink_open", { url: `${url}launch-mode` })).outcome, "navigated");
+	assert.match((await call("blink_observe", {})).snapshot, /HEADLESS_LAUNCH/);
+	const deniedRestart = await commandUi("auth", "", () => false);
+	assert.match(deniedRestart.messages[0], /closes all Blink tabs/);
+	assert.match((await call("blink_observe", {})).snapshot, /HEADLESS_LAUNCH/);
+	const headlessBeforeBlockedChange = JSON.parse(await readFile(file, "utf8"));
+	assert.equal(headlessBeforeBlockedChange.headless, true);
+	assert.match(await command("config", "headless false"), /Stop the pi_blink browser.*headless setting.*not changed/);
+	assert.deepEqual(JSON.parse(await readFile(file, "utf8")), headlessBeforeBlockedChange);
+	assert.match(await command("config"), /headless: true/);
 	assert.match(await command("config", "browser safari"), /Usage:/);
 	assert.match(await command("config", "browser chrome"), /Stop the pi_blink browser.*not switched/);
 	assert.equal(JSON.parse(await readFile(file, "utf8")).browser, "chromium");
 	assert.match(await command("stop"), /stopped/);
+	assert.match(await command("config", "headless false"), /Saved headless: false/);
+	assert.equal(JSON.parse(await readFile(file, "utf8")).headless, false);
+	assert.equal((await call("blink_open", { url: `${url}launch-mode` })).outcome, "navigated");
+	assert.match((await call("blink_observe", {})).snapshot, /HEADED_LAUNCH/);
+	assert.match(await command("stop"), /stopped/);
+	assert.match(await command("config", "headless true"), /Saved headless: true/);
+	assert.equal(JSON.parse(await readFile(file, "utf8")).headless, true);
 	assert.match(await command("config", "browser chrome"), /Saved browser/);
 	assert.equal(JSON.parse(await readFile(file, "utf8")).browser, "chrome");
 	const chromeStatus = await command("status");

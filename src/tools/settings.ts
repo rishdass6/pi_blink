@@ -10,6 +10,7 @@ const groups = new Map([["browser", "General"], ["permissions", "Safety & privac
 const rows = [
 	["browser", "Browser", "Use bundled Chromium or installed Chrome with a separate profile."],
 	["cleanup", "Tab cleanup", "Show the dashboard, close tabs or keep tabs after a task."],
+	["headless", "Browser window", "Headless runs in the background. Headed shows the browser."],
 	["permissions", "Permissions", "When to ask before actions. Full skips ordinary approvals."],
 	["interact", "Interaction", "Which targets are allowed. Full includes sensitive fields."],
 	["redaction", "Redaction", "How much to mask in reads. None can expose credentials."],
@@ -20,13 +21,14 @@ type Save = (args: string, ctx: ExtensionCommandContext) => Promise<void>;
 
 async function dashboard(ctx: ExtensionCommandContext, index: number) {
 	const config = getBlinkConfig();
+	const display = { ...config, headless: config.headless ? "headless" : "headed" };
 	return ctx.ui.custom<number | undefined>((tui, theme, keys, done) => ({
 		render(width) {
 			const lines = [theme.fg("accent", "Blink settings".slice(0, width))];
 			rows.forEach(([key, name], i) => {
 				const group = groups.get(key);
 				if (group) lines.push(theme.fg("muted", group.slice(0, width)));
-				const value = key === "Advanced" || key === "Restore defaults" ? "" : config[key];
+				const value = key === "Advanced" || key === "Restore defaults" ? "" : display[key];
 				let color: "success" | "warning" | "error" | "text" = "text";
 				if (value === "strict") color = "success";
 				if (value === "balanced") color = "warning";
@@ -52,6 +54,11 @@ async function dashboard(ctx: ExtensionCommandContext, index: number) {
 async function editSetting({ ui }: ExtensionCommandContext, key: string) {
 	const config = getBlinkConfig();
 	if (key === "Restore defaults") return await ui.confirm("Restore Blink defaults?", "Replace all current settings?") ? "reset" : undefined;
+	if (key === "headless") {
+		const mode = await ui.select("Browser window", ["Headless", "Headed (visible)"]);
+		if (mode) return `headless ${mode === "Headless"}`;
+		return;
+	}
 	if (key === "Advanced") {
 		const selected = await ui.select("Advanced settings", [...BLINK_CONFIG_KEYS, "Show all settings"]);
 		if (selected === "Show all settings") return "";

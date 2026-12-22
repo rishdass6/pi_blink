@@ -142,6 +142,7 @@ export function registerCommands(pi: ExtensionAPI, browser: Browser, runSummary:
 			const lines = [
 				`Browser: ${status.state}`,
 				`Browser mode: ${status.browser}`,
+				`Headless: ${status.headless}${status.headless !== config.headless ? " (visible for sign-in until /blink stop)" : ""}`,
 				`Permissions: ${config.permissions}`,
 				`Interact: ${config.interact}`,
 				`Redaction: ${config.redaction}`,
@@ -218,7 +219,7 @@ export function registerCommands(pi: ExtensionAPI, browser: Browser, runSummary:
 
 		// Show or change the bounded non-secret preferences in ~/.pi/blink/config.json (see ../config.ts).
 		// Saving is refused over a malformed or unsafe file; the error surfaced here never includes file content.
-		// Changing the browser mode is never silent: while a browser is running, busy or signing
+		// Changing browser or headless mode is never silent: while a browser is running, busy or signing
 		// in, the change is refused and the user must /blink stop first (which itself warns
 		// before discarding possibly unsaved edits). No setting changes while busy — reset
 		// included, since reset would rewrite permissions mid-operation. Typing
@@ -229,27 +230,33 @@ export function registerCommands(pi: ExtensionAPI, browser: Browser, runSummary:
 		// The `cleanup` policy (dashboard|close|keep) is guidance surfaced to the model in
 		// tab/site list results; saving it closes nothing by itself.
 		async config(args, ctx) {
-			const usage = "Usage: /blink config [key value|reset] — keys: concurrency (1-3), batchTimeoutMs (1-120000), outputLimit (1000-8000), browser (chromium|chrome), permissions (strict|balanced|full), interact (strict|balanced|full), redaction (none|balanced|strict), cleanup (dashboard|close|keep).";
+			const usage = "Usage: /blink config [key value|reset] — keys: concurrency (1-3), batchTimeoutMs (1-120000), outputLimit (1000-8000), browser (chromium|chrome), headless (true|false), permissions (strict|balanced|full), interact (strict|balanced|full), redaction (none|balanced|strict), cleanup (dashboard|close|keep).";
 			const show = (config: BlinkConfig) => [
 				`pi_blink config (${blinkConfigPath()}):`,
 				...BLINK_CONFIG_KEYS.map(key => `${key}: ${config[key]} (${BLINK_CONFIG_SPECS[key].min}-${BLINK_CONFIG_SPECS[key].max})`),
 				`browser: ${config.browser} (chromium|chrome)`,
+				`headless: ${config.headless} (true|false)`,
 				`permissions: ${config.permissions} (strict|balanced|full)`,
 				`interact: ${config.interact} (strict|balanced|full)`,
 				`redaction: ${config.redaction} (none|balanced|strict)`,
 				...(config.redaction === "none" ? [redactionWarning] : []),
 				`cleanup: ${config.cleanup} (dashboard|close|keep)`,
 			].join("\n");
-			// Refuse a mode switch that would strand a live browser on a different profile.
-			const switchBlocked = (target: string) => {
+			// Refuse browser/headless mode changes that would not match a live browser.
+			const switchBlocked = (target: string | boolean) => {
 				const current = browser.status();
-				if (target === current.browser) return false;
+				const headless = typeof target === "boolean";
+				if (target === (headless ? getBlinkConfig().headless : current.browser)) return false;
 				if (current.authPending) {
-					ctx.ui.notify("Finish or cancel sign-in first, then change the browser mode. Nothing was switched.", "error");
+					ctx.ui.notify(headless
+						? "Finish or cancel sign-in first, then change the headless setting. Nothing was changed."
+						: "Finish or cancel sign-in first, then change the browser mode. Nothing was switched.", "error");
 					return true;
 				}
 				if (current.state === "running" || current.busy) {
-					ctx.ui.notify("Stop the pi_blink browser with /blink stop first, then change the browser mode. The running browser and its profile were not switched.", "error");
+					ctx.ui.notify(headless
+						? "Stop the pi_blink browser with /blink stop first, then change the headless setting. The running browser was not changed."
+						: "Stop the pi_blink browser with /blink stop first, then change the browser mode. The running browser and its profile were not switched.", "error");
 					return true;
 				}
 				return false;
@@ -273,6 +280,7 @@ export function registerCommands(pi: ExtensionAPI, browser: Browser, runSummary:
 			if (parts.length === 1 && parts[0] === "reset") {
 				if (busyBlocked()) return;
 				if (switchBlocked("chromium")) return;
+				if (switchBlocked(true)) return;
 				const result = resetBlinkConfig();
 				if ("error" in result) ctx.ui.notify(result.error, "error");
 				else ctx.ui.notify(`pi_blink config reset to defaults.\n${show(result.config)}`, "info");
@@ -288,6 +296,18 @@ export function registerCommands(pi: ExtensionAPI, browser: Browser, runSummary:
 				const result = setBlinkConfigValue("browser", parts[1]);
 				if ("error" in result) ctx.ui.notify(result.error, "error");
 				else ctx.ui.notify(`Saved browser. Runs from now on use ${parts[1] === "chrome" ? "installed Google Chrome on its dedicated Blink profile" : "bundled Chromium on its dedicated profile"}; the other Blink profile is untouched and your personal Chrome profile is never used.\n${show(result.config)}`, "info");
+				return;
+			}
+			if (parts.length === 2 && parts[0] === "headless") {
+				if (parts[1] !== "true" && parts[1] !== "false") {
+					ctx.ui.notify(usage, "error");
+					return;
+				}
+				if (busyBlocked()) return;
+				if (switchBlocked(parts[1] === "true")) return;
+				const result = setBlinkConfigValue("headless", parts[1] === "true");
+				if ("error" in result) ctx.ui.notify(result.error, "error");
+				else ctx.ui.notify(`Saved headless: ${parts[1]}.\n${show(result.config)}`, "info");
 				return;
 			}
 			if (parts.length === 2 && parts[0] === "permissions") {
@@ -409,11 +429,10 @@ export function registerCommands(pi: ExtensionAPI, browser: Browser, runSummary:
 					)
 				) === true;
 			}, ctx.signal, async (message, stop) => {
-				// Navigating the active tab to a sign-in URL may discard unsaved Blink
-				// edits on it; the browser asks only when that tab is actually marked.
+				// A headless restart closes all tabs; ordinary sign-in navigation risks only the active tab.
 				if (!ctx.hasUI || stop.aborted) return false;
 				return (
-					await ctx.ui.confirm("pi_blink: leave page with unsaved edits?", message, {
+					await ctx.ui.confirm("pi_blink: continue to manual sign-in?", message, {
 						signal: stop,
 						timeout: 60_000,
 					})

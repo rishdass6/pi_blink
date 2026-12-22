@@ -147,6 +147,7 @@ export type ResetResult = { outcome: "reset" } | { error: string };
 export type BrowserStatus = {
 	state: "running" | "stopped";
 	browser: "chromium" | "chrome";
+	headless: boolean;
 	busy: boolean;
 	authPending: boolean;
 	manualChrome?: boolean;

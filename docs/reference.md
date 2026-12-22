@@ -2,7 +2,7 @@
 
 [User guide](../README.md) · [Source map](src/folder_desc.md) · [Tests](tests/folder_desc.md) · [Benchmarks](benchmarks/folder_desc.md)
 
-pi_blink lets Pi navigate, read and interact with websites in a dedicated, visible browser (bundled Chromium by default, or installed Google Chrome). Pi runs one browser job at a time. A batch counts as one job and can read or extract up to three different tabs at once.
+pi_blink lets Pi navigate, read and interact with websites in a dedicated browser, headless by default (bundled Chromium by default, or installed Google Chrome). Pi runs one browser job at a time. A batch counts as one job and can read or extract up to three different tabs at once.
 
 ## Setup
 
@@ -47,6 +47,8 @@ After a browser task, run `/blink metrics`. It shows this session's current or l
 
 <details>
 <summary>Advanced configuration</summary>
+
+Use `/blink config headless false` to show a window or `/blink config headless true` for background operation. Stop the browser before switching. Manual Chromium authentication runs visibly until stopped, with confirmation before closing any headless session.
 
 Run `/blink config` to view the limits. Changes apply to subsequent requests. Examples:
 
