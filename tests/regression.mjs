@@ -1697,6 +1697,19 @@ test("bounded settings apply to local extraction, preserve refs and reject inval
 	assert.equal(JSON.parse(await readFile(file, "utf8")).headless, false);
 	assert.equal((await call("blink_open", { url: `${url}launch-mode` })).outcome, "navigated");
 	assert.match((await call("blink_observe", {})).snapshot, /HEADED_LAUNCH/);
+	// Closing the last visible tab can race Chromium shutdown. Reopen immediately, without a retry.
+	const [onlyTab] = (await call("blink_tabs", { action: "list" })).tabs;
+	assert.equal((await call("blink_tabs", { action: "close", tabId: onlyTab.tabId })).outcome, "closed");
+	const reopened = await call("blink_open", { url: `${url}launch-mode` });
+	assert.equal(reopened.outcome, "navigated", reopened.error);
+	const [survivor] = (await call("blink_tabs", { action: "list" })).tabs;
+	const signIn = await call("blink_tabs", { action: "open", url: dash15 });
+	assert.equal(signIn.outcome, "opened", signIn.error);
+	assert.match((await commandUi("auth", "", () => false)).text, /No access was verified/);
+	const back = await call("blink_tabs", { action: "switch", tabId: survivor.tabId });
+	assert.equal(back.outcome, "switched", back.error);
+	const remaining = await call("blink_observe", {});
+	assert.match(remaining.snapshot, /HEADED_LAUNCH/, remaining.error);
 	assert.match(await command("stop"), /stopped/);
 	assert.match(await command("config", "headless true"), /Saved headless: true/);
 	assert.equal(JSON.parse(await readFile(file, "utf8")).headless, true);
@@ -4174,8 +4187,10 @@ test("blink_act standalone after runs observe/extract on the same tab only after
 			});
 			return { result: JSON.parse(reply.content[0].text), messages, reply };
 		};
-		await call("blink_open", { url: `${base}after7` });
+		const opened7 = await call("blink_open", { url: `${base}after7` });
+		assert.equal(opened7.outcome, "navigated", opened7.error);
 		const observed7 = await call("blink_observe", {});
+		assert.equal(observed7.outcome, "observed", observed7.error);
 		const goRef = refFor7(observed7.snapshot, /\[(e\d+)\] button Go7/);
 		const slowRef = refFor7(observed7.snapshot, /\[(e\d+)\] button Slow7/);
 		const nameRef = refFor7(observed7.snapshot, /\[(e\d+)\] textbox Name7/);

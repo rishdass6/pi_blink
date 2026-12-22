@@ -442,13 +442,14 @@ export function createBrowser(onConnectionChange?: (connected: boolean) => void)
 	// Bundled Chromium stays the default launch; Chrome mode adds only channel "chrome"
 	// on its own dedicated profile. A mode change never switches a running browser.
 	async function ensureContext(signal: AbortSignal, headless = getBlinkConfig().headless): Promise<{ reused: boolean } | { error: string }> {
-		if (context && !context.isClosed()) {
+		if (context && !context.isClosed() && context.browser()?.isConnected() !== false) {
 			pruneClosed();
 			if (launchedMode && launchedMode !== resolveBrowserMode()) return { error: BROWSER_SWITCH };
-			return { reused: true };
+			// Headed Chromium can be exiting after its last window closes, before the close event.
+			if (launchedHeadless || context.pages().length) return { reused: true };
 		}
-		// A forgotten context can still hold the profile lock; release it before launching again.
-		if (!await closeContext()) return { reused: true };
+		// Settle shutdown and release the profile lock before launching again.
+		if (!await closeContext()) return { error: BROWSER_UNAVAILABLE };
 		const mode = resolveBrowserMode();
 		const profileDirectory = profileDirectoryFor(mode);
 		let launched: BrowserContext | undefined;
@@ -484,8 +485,11 @@ export function createBrowser(onConnectionChange?: (connected: boolean) => void)
 			// Register Chromium's initial blank tab; a fresh tabs-open may reuse it below.
 			const initial = launched.pages().find(isBlankPage);
 			if (initial) registerTab(initial);
-			if (launched.isClosed()) forgetBrowser();
-			else notifyConnection(true);
+			if (launched.isClosed() || launched.browser()?.isConnected() === false || (!initial && !await createTab())) {
+				await closeContext();
+				return { error: mode === "chrome" ? CHROME_UNAVAILABLE : BROWSER_UNAVAILABLE };
+			}
+			notifyConnection(true);
 			if (signal.aborted) {
 				await closeContext();
 				return { error: CANCELLED };
@@ -1857,10 +1861,12 @@ export function createBrowser(onConnectionChange?: (connected: boolean) => void)
 		try {
 			if (context && !context.isClosed() && !entry.page.isClosed()) {
 				await entry.page.goto("about:blank", { timeout: 5_000 }).catch(() => undefined);
-				if (!entry.page.isClosed() && safePageOrigin(entry.page)) {
+				if (!entry.page.isClosed() && !isBlankPage(entry.page)) {
 					removeManaged(entry.id);
 					await entry.page.close().catch(() => undefined);
 				}
+				// Count all pages, not just managed tabs: never close a user's other windows.
+				if (!launchedHeadless && context?.pages().length === 0) await closeContext();
 			} else if (context?.isClosed()) {
 				forgetBrowser();
 			}
