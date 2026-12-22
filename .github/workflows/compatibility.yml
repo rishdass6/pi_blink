@@ -27,9 +27,44 @@ jobs:
           npx --no-install pi list
         env:
           PI_CODING_AGENT_DIR: ${{ runner.temp }}/blink-agent
-      - name: Install Linux system libraries
+      - name: Install Chromium and Linux dependencies
         if: runner.os == 'Linux'
-        run: npx --no-install playwright install-deps chromium
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/blink-browsers
+        run: npx --no-install playwright install --with-deps chromium --no-shell
+      - name: Configure Chromium sandbox compatibility
+        if: runner.os == 'Linux'
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/blink-browsers
+        run: |
+          if [[ $(sysctl -n kernel.apparmor_restrict_unprivileged_userns 2>/dev/null) != 1 ]]; then
+            exit 0
+          fi
+          CHROME_PATH=$(node -p "require('playwright').chromium.executablePath()")
+          test -x "$CHROME_PATH"
+          sudo tee /etc/apparmor.d/pi-blink-chromium > /dev/null <<EOF
+          abi <abi/4.0>,
+          include <tunables/global>
+          profile pi-blink-chromium "$CHROME_PATH" flags=(unconfined) {
+            userns,
+          }
+          EOF
+          sudo apparmor_parser -r /etc/apparmor.d/pi-blink-chromium
+      - name: Verify Chromium startup
+        if: runner.os == 'Linux'
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/blink-browsers
+          DEBUG: pw:browser
+        run: |
+          xvfb-run -a node --input-type=module <<'EOF'
+          import { chromium } from 'playwright';
+          const context = await chromium.launchPersistentContext('', {
+            headless: false,
+            chromiumSandbox: true
+          });
+          console.log('Chromium launched successfully');
+          await context.close();
+          EOF
       - name: Check types and run headed browser tests
         run: ${{ runner.os == 'Linux' && 'xvfb-run -a npm test' || 'npm test' }}
         env:
