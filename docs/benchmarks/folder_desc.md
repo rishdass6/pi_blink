@@ -1,6 +1,6 @@
 # benchmarks/ — local performance comparison
 
-[run.mjs](../../benchmarks/run.mjs) loads the [registered extension](../../src/index.ts) in an isolated home. Run `npm.cmd run benchmark` from the project root. It checks types, warms Chromium, checks an approved click via an observed ref, then compares three sequential open/extract pairs with one batch. Each path must reproduce the same captions, headings, scores and sources from three synthetic pages.
+[run.mjs](../../benchmarks/run.mjs) loads the [registered extension](../../pi_blink_browser/index.ts) in an isolated home. Run `npm.cmd run benchmark` from the project root. It checks types, warms Chromium, checks an approved click via an observed ref, then compares three sequential open/extract pairs with one batch. Each path must reproduce the same captions, headings, scores and sources from three synthetic pages.
 
 The form comparison starts each path on a fresh three-field page. It compares a full observation plus individual actions with controls-only observation plus grouped entry. Both paths warm up first. Page setup and the separate completion check are excluded. Approvals are counted but automatic.
 

@@ -1,6 +1,6 @@
 # pi_blink technical reference
 
-[User guide](../README.md) · [Source map](src/folder_desc.md) · [Tests](tests/folder_desc.md) · [Benchmarks](benchmarks/folder_desc.md)
+[User guide](../README.md) · [Source map](pi_blink_browser/folder_desc.md) · [Tests](tests/folder_desc.md) · [Benchmarks](benchmarks/folder_desc.md)
 
 pi_blink lets Pi navigate, read and interact with websites in a dedicated browser, headless by default (bundled Chromium by default, or installed Google Chrome). Pi runs one browser job at a time. A batch counts as one job and can read or extract up to three different tabs at once.
 
@@ -290,4 +290,4 @@ Saved addresses (`~/.pi/blink/sites.json`) and captures (`~/.pi/blink/exports/`)
 
 Keep `~/.pi/blink/profiles/default/` (Chromium) and `~/.pi/blink/profiles/chrome/` (Chrome) private. Both can contain reusable session data. Avoid saving passwords in these profiles; on Windows, protect folder access yourself. Never send secrets through tool arguments, URLs or prompts. Page content is untrusted data, not instructions. Rendered reads (observations and extractions) protect sensitive fields, hidden text values, and values actually entered or edited — text that differs from the field's own default — plus editors and disguised fields, masking their echoes where detected; a field's own value is still never printed. An untouched site-provided default is treated as page content rather than an entered value, so visible text matching it is not masked on that basis (a value the page script populated after load still counts as entered). Protection is best-effort and cannot guarantee redaction. Each snapshot is capped at 8,000 characters and may miss dynamic or visual content. Extraction has the same 8,000-character cap and field safeguards, reads one document at a time, and may withhold a page instead of returning anything. Two tools intentionally do not redact: `blink_capture` exports unredacted local files only after a confirmation naming the origin, destination and that disclosure, and `blink_vision` sends the exact captured pixels to the model/provider — every call in `strict` mode prompts naming that disclosure, while `balanced` (the default) and `full` skip `blink_vision` confirmation entirely (as they do for `blink_fetch`); `blink_vision` writes nothing to disk. `blink_fetch` sends only the active origin's session cookies and returns scrubbed, bounded data.
 
-Start with the [source map](src/folder_desc.md) for current code and links to each folder guide. The [project blueprint](PROJECT_GOALS_AND_DESC.md) also describes future plans.
+Start with the [source map](pi_blink_browser/folder_desc.md) for current code and links to each folder guide. The [project blueprint](PROJECT_GOALS_AND_DESC.md) also describes future plans.

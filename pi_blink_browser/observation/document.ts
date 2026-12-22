@@ -1,7 +1,7 @@
 /**
  * Purpose: Read visible main-document text, tables, links, or list items for one extract mode into bounded raw shapes.
  * None skips echo inventory; balanced preserves numeric displays without exempting sensitive fields.
- * Role: src/observation/extract.ts calls this fixed function through Playwright evaluate and handles URL
+ * Role: pi_blink_browser/observation/extract.ts calls this fixed function through Playwright evaluate and handles URL
  * sanitizing, formatting, and output fitting on the Node side.
  * Flow: Inventory protected values for redaction, resolve any section scope from visible headings, then
  * collect only the requested mode and return the raw result. An optional named region (or "main")

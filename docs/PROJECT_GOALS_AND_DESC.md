@@ -28,7 +28,7 @@ The model decides **what to do next**. pi_blink handles **how to execute it effi
 
 ```text
 pi_blink/
-├── src/
+├── pi_blink_browser/
 │   ├── index.ts       # Register Pi tools and validate requests
 │   ├── browser.ts     # Launch a persistent profile, handle manual login, and control tabs
 │   ├── observe.ts     # Return compact page content and actionable references
@@ -59,7 +59,7 @@ Split the MVP files only as responsibilities grow. These are modules in one exte
 
 ```text
 pi_blink/
-├── src/
+├── pi_blink_browser/
 │   ├── index.ts                # Pi entry point
 │   ├── tools/                  # Model-facing requests and responses
 │   │   ├── navigate.ts

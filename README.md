@@ -77,4 +77,4 @@ For example, to let Pi work with supported editors but ask before each edit, kee
 
 If Blink loses its connection, run `/blink start`. If an action’s result is uncertain, ask Pi to check the page **before trying again** so you don’t submit twice.
 
-[Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Technical reference](docs/reference.md) · [Source map](docs/src/folder_desc.md) · [MIT license](LICENSE)
+[Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Technical reference](docs/reference.md) · [Source map](docs/pi_blink_browser/folder_desc.md) · [MIT license](LICENSE)

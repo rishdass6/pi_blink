@@ -1,6 +1,6 @@
 {
-	// TypeScript checks the code in src and emits nothing because Pi loads the TypeScript directly.
-	"include": ["src"],
+	// TypeScript checks the code in pi_blink_browser and emits nothing because Pi loads the TypeScript directly.
+	"include": ["pi_blink_browser"],
 	"compilerOptions": {
 		"target": "ES2022",
 		"module": "ESNext",

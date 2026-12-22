@@ -11,7 +11,7 @@
   "bugs": { "url": "https://github.com/rishdass6/pi_blink/issues" },
   "keywords": ["pi-package", "playwright"],
   "private": true,
-  "files": ["src", "skills", "benchmarks", "tests", "tsconfig.json", "docs", "CHANGELOG.md", "CONTRIBUTING.md"],
+  "files": ["pi_blink_browser", "skills", "benchmarks", "tests", "tsconfig.json", "docs", "CHANGELOG.md", "CONTRIBUTING.md"],
   "type": "module",
   "scripts": {
     "typecheck": "tsc",
@@ -23,7 +23,7 @@
   "pi": {
     "skills": ["./skills/pi-blink"],
     "extensions": [
-      "./src/index.ts"
+      "./pi_blink_browser/index.ts"
     ]
   },
   "peerDependencies": {
