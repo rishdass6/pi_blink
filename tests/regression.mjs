@@ -3172,8 +3172,8 @@ test("blink_batch fetch steps run same-origin cookie-authenticated GETs on exist
 		const cancelStart = Date.now();
 		const pending = extension.tools.get("blink_act").definition.execute("fixture", { action: "click", ref: refs.busy }, controller.signal, undefined, { hasUI: true, ui: { confirm: async () => true } });
 		while (beaconHits === beaconBefore) await new Promise(resolve => setTimeout(resolve, 5));
-		// The beacon fires inside the click handler, and the never-quiet page keeps
-		// the adaptive wait open, so the abort lands inside it, not at a boundary.
+		// The beacon can arrive before Playwright finishes dispatching the click.
+		await new Promise(resolve => setTimeout(resolve, 100));
 		controller.abort();
 		const abortedReply = JSON.parse((await pending).content[0].text);
 		assert.equal(abortedReply.outcome, "performed", JSON.stringify(abortedReply));
