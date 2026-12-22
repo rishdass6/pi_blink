@@ -4111,6 +4111,7 @@ test("blink_act standalone after runs observe/extract on the same tab only after
 	let delayedHits = 0;
 	let busyHits = 0;
 	let observeRetryHits7 = 0;
+	const cancelRetryCtl7 = new AbortController();
 	let extractRetryHits7 = 0;
 	const afterServer = createServer((req, res) => {
 		res.setHeader("Content-Type", "text/html");
@@ -4153,6 +4154,8 @@ test("blink_act standalone after runs observe/extract on the same tab only after
 			</script>`);
 		} else if (req.url === "/observe-after-beacon7") {
 			observeRetryHits7++;
+			// Start the cancellation clock from the actual click, not approval or dispatch.
+			if (observeRetryHits7 === 2) setTimeout(() => cancelRetryCtl7.abort(), 100);
 			res.end("ok");
 		} else if (req.url === "/extract-after-beacon7") {
 			extractRetryHits7++;
@@ -4323,12 +4326,10 @@ test("blink_act standalone after runs observe/extract on the same tab only after
 		await call("blink_open", { url: `${base}retry-after7` });
 		const cancelRetryControls7 = await call("blink_observe", {});
 		const cancelRetryRef7 = refFor7(cancelRetryControls7.snapshot, /\[(e\d+)\] button ObserveFire7/);
-		const cancelRetryCtl7 = new AbortController();
 		const cancelRetryPending7 = extension.tools.get("blink_act").definition.execute("fixture", {
 			action: "click", ref: cancelRetryRef7, expectText: "ObserveTriggered7",
-			after: { mode: "observe", query: "RetryObserveTarget7" },
+			after: { mode: "observe", query: "NeverMatches7" },
 		}, cancelRetryCtl7.signal, undefined, { hasUI: true, ui: { confirm: async () => true } });
-		setTimeout(() => cancelRetryCtl7.abort(), 100);
 		const cancelRetry7 = JSON.parse((await cancelRetryPending7).content[0].text);
 		assert.equal(cancelRetry7.outcome, "verified", JSON.stringify(cancelRetry7));
 		assert.match(cancelRetry7.after?.error ?? "", /cancelled/i);
